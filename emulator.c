@@ -35,8 +35,17 @@ if arg #2 = constant or address:
 #include <assert.h>
 #include <string.h>
 
+// Uncomment to see logs
+// #define DEBUG
+
 #define MAX_ADDRESS 0xFFFF
 #define RET 0
+
+#define USED_PORTS 2
+enum ports {
+    controller = 0,
+    terminal_out = 1
+};
 
 enum instructions {
     add  = 0,
@@ -58,9 +67,33 @@ struct CPU {
     uint8_t memory[MAX_ADDRESS];
 };
 
-uint16_t portread(uint16_t port) {}
+uint16_t portread(uint16_t port) {
+    switch (port) {
+    case controller:
+        return USED_PORTS;
+        break;
+    
+    default:
+    #ifdef DEBUG    
+    printf("portread: invalid port 0x%x\n", port);
+    #endif
+    break;
+    }
+}
 
-void portwrite(uint16_t port, uint16_t payload) {}
+void portwrite(uint16_t port, uint16_t payload) {
+    switch (port) {
+    case terminal_out: // terminal writes 1 char per 
+        putchar(payload & 0xFF);
+        break;
+    
+    default:
+    #ifdef DEBUG    
+    printf("portwrite: invalid port 0x%x\n", port);
+    #endif
+    break;
+    }
+}
 
 void step(struct CPU *cpu) {
     uint8_t x, y, type;
@@ -71,28 +104,38 @@ void step(struct CPU *cpu) {
     switch (type) {
     case add:
         cpu->gp[RET] = cpu->gp[x] + cpu->gp[y];
+        #ifdef DEBUG
         printf("add: 0x%x + 0x%x = 0x%x\n", cpu->gp[x], cpu->gp[y], cpu->gp[RET]);
+        #endif
         break;
     
     case sub:
         cpu->gp[RET] = cpu->gp[y] - cpu->gp[x];
+        #ifdef DEBUG
         printf("sub: 0x%x - 0x%x = 0x%x\n", cpu->gp[y], cpu->gp[x], cpu->gp[RET]);
+        #endif
         break;
     
     case mvrr:
         cpu->gp[y] = cpu->gp[x];
+        #ifdef DEBUG
         printf("mvrr: GP%x = 0x%x\n", y, cpu->gp[x]);
+        #endif
         break;
 
     case mvcr:
         cpu->gp[x] = (cpu->memory[cpu->pc] << 8) | cpu->memory[++cpu->pc];
+        #ifdef DEBUG
         printf("mvcr: GP%x = 0x%x\n", x, cpu->gp[x]);
+        #endif
         break;
     
     case load:
         addr = cpu->gp[x];
         cpu->gp[RET] = ((uint16_t)cpu->memory[addr + 1] << 8) | cpu->memory[addr];
+        #ifdef DEBUG
         printf("load: GP0 = 0x%x\n", cpu->gp[RET]);
+        #endif
         cpu->pc--;
         break;
 
@@ -100,42 +143,58 @@ void step(struct CPU *cpu) {
         addr = cpu->gp[y];
         cpu->memory[addr] = cpu->gp[x] & 0xFF;
         cpu->memory[addr + 1] = (cpu->gp[x] >> 8) & 0xFF;
+        #ifdef DEBUG
         printf("sto: $%x = 0x%x\n", addr, cpu->gp[x]);
+        #endif
         break;
 
     case cmp:
         cpu->gp[RET] = !(cpu->gp[x] == cpu->gp[y]);
+        #ifdef DEBUG
         printf("cmp: GP%i == GP%i = %s\n", x, y, !cpu->gp[RET] ? "True" : "False");
+        #endif
         break;
     
     case jnz:
         if (cpu->gp[x] != 0) cpu->pc = cpu->gp[y];
+        #ifdef DEBUG
         printf("jnz: %s to 0x%x\n", cpu->gp[x] != 0 ? "Jumped" : "Didn't jump", cpu->gp[y]);
+        #endif
         break;
     
     case jz:
         if (cpu->gp[x] == 0) cpu->pc = cpu->gp[y];
+        #ifdef DEBUG
         printf("jz: %s to 0x%x\n", cpu->gp[x] == 0 ? "Jumped" : "Didn't jump", cpu->gp[y]);
+        #endif
         break;
     
     case in:
         cpu->gp[RET] = portread(cpu->gp[x]);
+        #ifdef DEBUG
         printf("in: read 0x%x from port 0x%x\n", cpu->gp[RET], cpu->gp[x]);
+        #endif
         break;
 
     case out:
         portwrite(cpu->gp[x], cpu->gp[y]);
+        #ifdef DEBUG
         printf("out: write 0x%x to port 0x%x\n", cpu->gp[x], cpu->gp[y]);
+        #endif
         break;
 
     case halt:
+        #ifdef DEBUG
         puts("halt");
+        #endif
         exit(0);
         break;
 
     default:
-        printf("Invalid bytecode 0x%x\n", type);
-        break;
+    #ifdef DEBUG    
+    printf("Invalid bytecode 0x%x\n", type);
+    #endif
+    break;
     }
     cpu->pc++;
     //printf("pc = %i\n", cpu->pc);
@@ -147,15 +206,20 @@ int main() {
         (mvcr << 4) + 1, 0, 0x10,
         // GP2: jump point (address 11)
         (mvcr << 4) + 2, 0, 11,
-        // GP3: incrementor
+        // GP3: incrementor & port number of stdout
         (mvcr << 4) + 3, 0, 1,
         // GP4: i
         (mvcr << 4) + 4, 0, 0,
+        // GP5: ASCII char 'a'
+        (mvcr << 4) + 5, 0, (uint8_t)'a',
 
         // ret = gp4 + gp3
         (add << 4) + 4, 3,
         // gp4 = ret
         (mvrr << 4) + 0, 4,
+        // print "ab"
+        (out << 4) + 3, 5,
+        
         // if gp4 != gp1 jump to beginning 
         (cmp << 4) + 4, 1,
         (jnz << 4) + 0, 2,
