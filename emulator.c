@@ -36,7 +36,7 @@ if arg #2 = constant or address:
 #include <string.h>
 
 // Uncomment to see logs
-// #define DEBUG
+//#define DEBUG
 
 #define MAX_ADDRESS 0xFFFF
 #define RET 0
@@ -96,6 +96,9 @@ void portwrite(uint16_t port, uint16_t payload) {
 }
 
 void step(struct CPU *cpu) {
+    #ifdef DEBUG
+    printf("pc = 0x%X: ", cpu->pc);
+    #endif
     uint8_t x, y, type;
     uint16_t addr = 0;
     type = cpu->memory[cpu->pc] >> 4;
@@ -124,7 +127,7 @@ void step(struct CPU *cpu) {
         break;
 
     case mvcr:
-        cpu->gp[x] = (cpu->memory[cpu->pc] << 8) | cpu->memory[++cpu->pc];
+        cpu->gp[x] = (y << 8) + cpu->memory[++cpu->pc];
         #ifdef DEBUG
         printf("mvcr: GP%x = 0x%x\n", x, cpu->gp[x]);
         #endif
@@ -156,14 +159,14 @@ void step(struct CPU *cpu) {
         break;
     
     case jnz:
-        if (cpu->gp[x] != 0) cpu->pc = cpu->gp[y];
+        if (cpu->gp[x] != 0) cpu->pc = cpu->gp[y] - 1;
         #ifdef DEBUG
         printf("jnz: %s to 0x%x\n", cpu->gp[x] != 0 ? "Jumped" : "Didn't jump", cpu->gp[y]);
         #endif
         break;
     
     case jz:
-        if (cpu->gp[x] == 0) cpu->pc = cpu->gp[y];
+        if (cpu->gp[x] == 0) cpu->pc = cpu->gp[y] - 1;
         #ifdef DEBUG
         printf("jz: %s to 0x%x\n", cpu->gp[x] == 0 ? "Jumped" : "Didn't jump", cpu->gp[y]);
         #endif
@@ -200,7 +203,7 @@ void step(struct CPU *cpu) {
     //printf("pc = %i\n", cpu->pc);
 }
 
-int main() {
+int main(int argc, char **argv) {
     uint8_t code[] = {
         // GP1: number target 
         (mvcr << 4) + 1, 0, 0x10,
@@ -230,7 +233,18 @@ int main() {
     struct CPU *cpu = malloc(sizeof(struct CPU));
     assert(cpu != NULL);
     memset(cpu, 0, sizeof(struct CPU));
-    memcpy(cpu->memory, code, sizeof(code));
+    FILE *fptr = fopen(argv[1], "rb");
+    assert(fptr != NULL);
+    fseek(fptr, 0, SEEK_END);
+    long size = ftell(fptr);
+    fseek(fptr, 0L, SEEK_SET);
+    fread(cpu->memory, size, sizeof(uint8_t), fptr);
+    fclose(fptr);
+    // for (int i = 0; i < 0x19; i++) {
+    //     printf("0x%X ", cpu->memory[i]);
+    // }
+    // puts(" ");
+    // memcpy(cpu->memory, code, sizeof(code));
 
     while (1) {
         step(cpu);
