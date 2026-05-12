@@ -5,10 +5,9 @@ mvcr 2, 17
 # null
 mvcr 3, 0
 # jump point
-mvcr 4, c
+mvcr 4, :loop
 
-# loop start
-
+:loop
 # increment
 add 1, 2
 mvrr 0, 2
