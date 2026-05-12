@@ -1,7 +1,9 @@
 # incrementor, port number
 mvcr 1, 1
 # start of string in memory
-mvcr 2, 17
+mvcr 2, :string
+sub 1, 2
+mvrr 0, 2
 # null
 mvcr 3, 0
 # jump point
@@ -22,17 +24,18 @@ jnz 0, 4
 
 halt
 
+:string
 # He
-long 4865
+long 0x4865
 # ll
-long 6c6c
+long 0x6c6c
 # o' '
-long 6f20
+long 0x6f20
 # Wo
-long 576f
+long 0x576f
 # rl
-long 726c
+long 0x726c
 # d!
-long 6421
+long 0x6421
 # NULL
-long 0000
+long 0x0000

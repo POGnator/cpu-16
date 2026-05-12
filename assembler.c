@@ -48,7 +48,7 @@ void parse_args(char *buffer, uint16_t *x, uint16_t *y) {
         endptr = &buffer[x_len + 2];
     }
     else {
-        *x = strtol(buffer, &endptr, 16);
+        *x = strtol(buffer, &endptr, 0);
         endptr += 2;
     }
 
@@ -59,7 +59,7 @@ void parse_args(char *buffer, uint16_t *x, uint16_t *y) {
         *y = label_to_address(label);
     }
     else {
-        *y = strtol(endptr, &endptr, 16);
+        *y = strtol(endptr, &endptr, 0);
     }
     free(label);
 }
@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
                 x = label_to_address(&buffer[5]);
                 printf("label to address: 0x%x", x);
             } else {
-                x = strtol(&buffer[5], &endptr, 16);
+                x = strtol(&buffer[5], &endptr, 0);
             }
             instruction = ((x & 0xFF) << 8) + ((x & 0xFF00) >> 8);
             fwrite(&instruction, 2, 1, fpout);
